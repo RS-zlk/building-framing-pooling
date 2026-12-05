@@ -1,0 +1,17 @@
+{
+    "WorldView": {
+        "description": "WorldView-2/3 multispectral 8 bands",
+        "bands": ["Coastal", "Blue", "Green", "Yellow", "Red", "RedEdge", "NIR1", "NIR2"],
+        "center_wavelengths_nm": [427, 480, 545, 608, 660, 724, 833, 949]
+    },
+    "GF-1": {
+        "description": "Gaofen-1 PMS multispectral 4 bands",
+        "bands": ["Blue", "Green", "Red", "NIR"],
+        "center_wavelengths_nm": [485, 555, 660, 830]
+    },
+    "GF-2": {
+        "description": "Gaofen-2 PMS multispectral 4 bands",
+        "bands": ["Blue", "Green", "Red", "NIR"],
+        "center_wavelengths_nm": [485, 555, 660, 830]
+    }
+}

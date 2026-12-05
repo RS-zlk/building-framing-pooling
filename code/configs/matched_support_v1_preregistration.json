@@ -1,0 +1,214 @@
+{
+  "protocol": "Matched-Support Feature-Scale Controlled Retraining Study v1",
+  "version": "1.2.1",
+  "created_at_utc": "2026-09-06T12:25:00Z",
+  "status": "LOCKED_AND_PRE_REGISTERED",
+  "audit_reference": "outputs/matched_support_v1/multiresolution_support_audit.json",
+  "core_research_question": "Does coarse footprint-informed feature support selection (M2*) outperform fixed-center proxy support (M1*) when token budget, context budget, model capacity, and optimization pipelines are strictly matched?",
+  "narrative_scope_limitations": {
+    "support_nature": "Evaluates coarse-grained footprint-informed token selection (Top-4 highest-coverage core tokens), NOT full polygon contour geometry.",
+    "spatial_stride_vs_receptive_field": "14x14 is a 16 px spatial sampling stride / grid spacing on the 224x224 input, NOT a strict 16x16 px receptive field. Transformer Swin tokens have a substantially wider effective receptive field through self-attention and shifted windows.",
+    "exterior_nature": "Strict exterior context indicates zero coverage on the target building footprint; it does NOT imply empty background and may include neighboring buildings, roads, or debris.",
+    "truncation_statistics": "Top-4 captures the core; Turkey LOCO buildings naturally cover a median of 13 tokens (mean 14.2 tokens), meaning a median of 9 peripheral tokens are truncated and unpooled.",
+    "batch_size_optimization_steps_note": "R2 (BS16 / 80 epochs) has twice the gradient update steps (~375 steps/epoch) compared to BS32 recipes (~188 steps/epoch). It is a distinct training recipe candidate, not a pure batch size ablation."
+  },
+  "empirical_audit_findings": {
+    "14x14_stage3_repair": {
+      "turkey_empty_interior_rate": 0.0,
+      "turkey_natural_cov_ge_4_rate": 0.99978,
+      "turkey_exterior_ge_12_rate": 1.0,
+      "verdict": "Optimal primary repair scale; 99.98% natural sufficiency for K_int=4, 100% sufficiency for K_ctx=12."
+    }
+  },
+  "design": {
+    "feature_scale": "14x14 (16 px spatial sampling stride)",
+    "feature_channels": 384,
+    "swin_stage": "Stage 3 (features[5])",
+    "token_budget": {
+      "k_int": 4,
+      "k_ctx": 12,
+      "k_total": 16
+    },
+    "pooling_mode": "binary_unweighted_mean",
+    "context_rule": "minimum_euclidean_distance_from_token_center_to_footprint",
+    "context_center_coordinates": "dist_map[8::16, 8::16]",
+    "context_coverage_constraint": "coverage == 0 strictly enforced",
+    "empty_mask_policy": "strict_zero_tolerance_raise_value_error",
+    "infill_rule": "centroid_distance_min_ties_by_raster_allowed_only_for_non_empty_masks_with_lt_4_tokens",
+    "evaluation_threshold_rule": "single_global_source_val_unified"
+  },
+  "configurations": {
+    "M0_star": {
+      "description": "Capacity-matched global pooling baseline at 14x14 (Stage 3)",
+      "mask_mode": "global_matched_14x14",
+      "spatial_dim": [14, 14],
+      "channels": 384,
+      "pooling": "global_avg_pool",
+      "dual_branch": "duplicate_pooled_vector",
+      "project_pooled": "Linear(384, 256)",
+      "fusion": "Linear(512, 256) + GELU + LayerNorm",
+      "param_count": 27981697,
+      "param_count_parity": "Strictly identical to M1_star and M2_star down to exact parameter count and keys"
+    },
+    "M1_star": {
+      "description": "Fixed-center matched support at 14x14 (Stage 3)",
+      "mask_mode": "matched_support_14x14",
+      "spatial_dim": [14, 14],
+      "channels": 384,
+      "interior_tokens": 4,
+      "interior_pattern": "Fixed central 2x2 grid [(6,6), (6,7), (7,6), (7,7)]",
+      "context_tokens": 12,
+      "context_pattern": "Fixed 1-cell outer ring surrounding the 2x2 center [5..8]x[5..8] minus center",
+      "pooling": "binary_unweighted_mean",
+      "project_pooled": "Linear(384, 256)",
+      "fusion": "Linear(512, 256) + GELU + LayerNorm",
+      "param_count": 27981697,
+      "param_count_parity": "Strictly identical to M0_star and M2_star down to exact parameter count and keys"
+    },
+    "M2_star": {
+      "description": "Footprint-derived matched support at 14x14 (Stage 3)",
+      "mask_mode": "matched_support_14x14",
+      "spatial_dim": [14, 14],
+      "channels": 384,
+      "interior_tokens": 4,
+      "interior_selection": "Top-4 by footprint coverage fraction; ties by raster order; centroid distance infill if < 4",
+      "context_tokens": 12,
+      "context_selection": "Top-12 from strictly exterior tokens (coverage == 0) sorted by token center distance to nearest footprint pixel; ties by raster order",
+      "pooling": "binary_unweighted_mean",
+      "project_pooled": "Linear(384, 256)",
+      "fusion": "Linear(512, 256) + GELU + LayerNorm",
+      "param_count": 27981697,
+      "param_count_parity": "Strictly identical to M0_star and M1_star down to exact parameter count and keys"
+    }
+  },
+  "training_strategies": {
+    "preferred_architecture_neutral_version": {
+      "name": "81-run Architecture-Neutral Strategy Selection",
+      "description": "3 candidate recipes x 3 models x 3 folds x 3 seeds = 81 training runs",
+      "output_directory_structure": "outputs/matched_support_v1/recipes/{recipe_id}/{model}/{city}/seed_{seed}/",
+      "candidate_recipes": [
+        {
+          "recipe_id": "R1_CE_baseline",
+          "loss": "ce",
+          "batch_size": 32,
+          "learning_rate": 0.0001,
+          "weight_decay": 0.0001,
+          "damage_weight": 1.0,
+          "epochs": 80
+        },
+        {
+          "recipe_id": "R2_Focal_BS16",
+          "loss": "focal",
+          "focal_gamma": 2.0,
+          "batch_size": 16,
+          "learning_rate": 0.0001,
+          "weight_decay": 0.0001,
+          "damage_weight": 1.5,
+          "epochs": 80
+        },
+        {
+          "recipe_id": "R3_C4b_repaired_BS32",
+          "loss": "focal",
+          "focal_gamma": 2.0,
+          "batch_size": 32,
+          "learning_rate": 0.0001,
+          "weight_decay": 0.0001,
+          "damage_weight": 1.5,
+          "epochs": 80
+        }
+      ],
+      "selection_metric": "Mean source-validation Balanced Accuracy equal-weighted across all 3 models x 3 folds x 3 seeds (27 checkpoints per recipe)",
+      "formula": "Score(r) = (1/27) * sum_{m in {M0*, M1*, M2*}} sum_{c in Cities} sum_{s in Seeds} BA_source_val(r, m, c, s)",
+      "tie_breaking_rules": [
+        "Rule 1: Highest overall score Score(r) = (1/27) * sum_{m, c, s} BA_source_val(r, m, c, s) (tolerance 1e-6)",
+        "Rule 2: Lowest variance across the 3 model families Var_m(mean_{c,s}(BA_val(r, m, c, s))) (promotes architecture neutrality)",
+        "Rule 3: Highest minimum model family performance min_m(mean_{c,s}(BA_val(r, m, c, s)))",
+        "Rule 4: Deterministic fallback by recipe ID: R3_C4b_repaired_BS32 > R2_Focal_BS16 > R1_CE_baseline"
+      ],
+      "automated_handoff": "Winning recipe's 27 checkpoints are symlinked to outputs/matched_support_v1/models/{model}/{city}/seed_{seed}/ for downstream thresholding and evaluations.",
+      "total_runs": 81
+    },
+    "controlled_replication_fallback_version": {
+      "name": "27-run Controlled Replication Inheriting C4b",
+      "framing": "Must be reported as 'controlled replication inheriting C4b recipe', NOT as architecture-neutral selection",
+      "output_directory_structure": "outputs/matched_support_v1/models/{model}/{city}/seed_{seed}/",
+      "recipe": {
+        "recipe_id": "R3_C4b_repaired_BS32",
+        "backbone": "swin_tiny",
+        "pretrained": true,
+        "batch_size": 32,
+        "epochs": 80,
+        "learning_rate": 0.0001,
+        "weight_decay": 0.0001,
+        "lr_scheduler": "cosine_annealing",
+        "loss": "focal",
+        "focal_gamma": 2.0,
+        "damage_weight": 1.5,
+        "optimizer": "AdamW",
+        "use_ema": false,
+        "amp": true,
+        "balance_mode": "sampler",
+        "augmentation": "standard (Resize 224, RandomRotate90 p=0.5, HorizontalFlip p=0.5, VerticalFlip p=0.5; NO ShiftScaleRotate, NO ColorJitter)"
+      },
+      "total_runs": 27
+    }
+  },
+  "analysis": {
+    "primary_contrast": "Delta_21 = BA(M2*) - BA(M1*)",
+    "auxiliary_contrast": "Delta_10 = BA(M1*) - BA(M0*)",
+    "primary_metric": "binary_balanced_accuracy",
+    "threshold_selection": {
+      "method": "single_global_source_val_unified",
+      "description": "Grid-searched in steps of 0.01 in [0.10, 0.90] on pooled source validation predictions to maximize average balanced accuracy across all 27 checkpoints simultaneously; fixed globally for all target test and external diagnostic evaluations.",
+      "tie_breaking_rules": [
+        "Rule 1: Highest mean source-validation Balanced Accuracy across all 27 checkpoints (tolerance: 1e-12)",
+        "Rule 2: If tied within tolerance, select tau closest to 0.50: min |tau - 0.50|",
+        "Rule 3: If still tied (equidistant from 0.50, e.g. 0.48 vs 0.52), select the smaller tau"
+      ]
+    },
+    "statistical_testing": {
+      "method": "checkpoint_first_unresampled_point_estimate_then_stratified_paired_bootstrap",
+      "point_estimate_rule": "True point estimates are calculated directly on the un-resampled original predictions: independent BA per checkpoint -> seed average within city/fold -> equal-weight across cities/folds -> true contrasts. Bootstrap mean NEVER replaces the point estimate.",
+      "bootstrap_rule": "Stratified within intact/damaged buildings per city/cohort; shared resampled building indices across all models and seeds; 2000 iterations.",
+      "iterations": 2000,
+      "seed": 42,
+      "confidence_level": 0.95,
+      "two_sided_ci": [2.5, 97.5]
+    },
+    "external_diagnostics": {
+      "framing": "Frozen post-hoc external diagnostics (never claimed as unexposed blind tests)",
+      "cohort_routing_and_aggregation_rules": {
+        "GF1_MTF_historical": {
+          "n_samples": 6875,
+          "routing": "Stratified into 3 cities: Antakya (3,503), Nurdagi (2,916), Kahramanmaras (456). Each city cohort is evaluated ONLY with the 3 seeds of its corresponding target-city fold.",
+          "aggregation": "Seed average within city, then equal-weight 3-city mean. Paired bootstrap 95% CI reported."
+        },
+        "GF2_MTF_historical": {
+          "n_samples": 2741,
+          "routing": "Evaluated ONLY with the 3 seeds of the Kahramanmaras target-city fold.",
+          "aggregation": "Seed average across the 3 checkpoints. Paired bootstrap 95% CI reported."
+        },
+        "Haiti_external": {
+          "n_samples": 1076,
+          "routing": "Evaluated with all 9 checkpoints (3 folds x 3 seeds).",
+          "aggregation": "Seed average within fold, then equal-weight 3-fold mean. Paired bootstrap 95% CI reported."
+        },
+        "QQB_external": {
+          "n_samples": 4015,
+          "routing": "Evaluated with all 9 checkpoints (3 folds x 3 seeds).",
+          "aggregation": "Seed average within fold, then equal-weight 3-fold mean. Paired bootstrap 95% CI reported."
+        },
+        "H3_Venezuela": {
+          "n_samples": 2021,
+          "routing": "Evaluated with all 9 checkpoints (3 folds x 3 seeds).",
+          "aggregation": "Seed average within fold, then equal-weight 3-fold mean. Paired bootstrap 95% CI reported."
+        }
+      }
+    }
+  },
+  "invariants": {
+    "no_retraining_reruns_with_tweaked_hyperparameters": true,
+    "no_model_specific_thresholds": true,
+    "strict_reproducibility": true
+  }
+}

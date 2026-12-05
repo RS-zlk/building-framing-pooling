@@ -1,0 +1,113 @@
+{
+    "Turkey-WV-RGB": {
+        "channels": 3,
+        "channel_names": [
+            "R",
+            "G",
+            "B"
+        ],
+        "wavelengths": [
+            650,
+            545,
+            480
+        ],
+        "native_gsd": 0.3
+    },
+    "Turkey-WV-MS8": {
+        "channels": 8,
+        "channel_names": [
+            "Coastal",
+            "Blue",
+            "Green",
+            "Yellow",
+            "Red",
+            "RedEdge",
+            "NIR1",
+            "NIR2"
+        ],
+        "wavelengths": "fill_from_metadata",
+        "native_gsd": 2.3
+    },
+    "Turkey-WV-PAN": {
+        "channels": 1,
+        "channel_names": [
+            "PAN"
+        ],
+        "wavelengths": "fill_from_metadata",
+        "native_gsd": 0.5
+    },
+    "Haiti-RGB": {
+        "channels": 4,
+        "channel_names": [
+            "R",
+            "G",
+            "B",
+            "Alpha"
+        ],
+        "wavelengths": [
+            650,
+            545,
+            480,
+            null
+        ],
+        "native_gsd": 0.5,
+        "model_channel_indices": [
+            0,
+            1,
+            2
+        ],
+        "model_channel_names": [
+            "R",
+            "G",
+            "B"
+        ],
+        "alpha_policy": "drop_before_normalization",
+        "alpha_observed_value": 255
+    },
+    "QQB-RGB": {
+        "channels": 3,
+        "channel_names": [
+            "R",
+            "G",
+            "B"
+        ],
+        "wavelengths": [
+            650,
+            545,
+            480
+        ],
+        "native_gsd": 0.3
+    },
+    "GF-2": {
+        "channels": 4,
+        "channel_names": [
+            "B",
+            "G",
+            "R",
+            "NIR"
+        ],
+        "wavelengths": [
+            485,
+            555,
+            660,
+            830
+        ],
+        "native_gsd": 0.8
+    },
+    "GF-1": {
+        "channels": 4,
+        "channel_names": [
+            "B",
+            "G",
+            "R",
+            "NIR"
+        ],
+        "wavelengths": [
+            485,
+            555,
+            660,
+            830
+        ],
+        "native_gsd": 2.0
+    }
+}

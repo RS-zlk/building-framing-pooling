@@ -1,0 +1,109 @@
+{
+  "protocol": "Matched-Support v1.3.0 Dense 14x14 Inference Robustness Amendment",
+  "version": "1.0.0",
+  "created_at_utc": "2026-09-08T00:00:00Z",
+  "status": "LOCKED_PENDING_EXECUTION",
+  "parent_protocol": "configs/matched_support_v1_robustness_addendum.json",
+  "parent_completed_output": "outputs/matched_support_v1/robustness_inference_v1",
+  "authorization": "User-authorized post-hoc extension of the executed sparse-grid robustness protocol. It refines the sampled displacement magnitudes only; it is not part of the original locked v1 addendum and is not a retraining, selection, or threshold-tuning analysis.",
+  "purpose": "Densely map the inference-only operational boundary between fixed-center M1* support and footprint-derived M2* support at requested nominal displacements from 0 to 48 pixels in 4-pixel increments. The sparse-grid anchor states and morphology perturbations are retained unchanged for direct reproduction checks.",
+  "claim_boundary": {
+    "supported_if_results_meet_endpoint": "Within the observed building-centered patch, sensor, and cohort conditions, the amendment can refine the smallest tested image-space displacement at which the declared practical-margin rule is crossed.",
+    "not_supported": [
+      "A continuous, interpolated, or universal localization-error boundary",
+      "A conversion from patch-pixel displacement to a universal ground-distance error",
+      "Universal equivalence or ranking of M1* and M2* across sensors, events, or class prevalences",
+      "A claim that historical external cohorts are unexposed blind tests"
+    ]
+  },
+  "frozen_inputs": {
+    "models_dir": "outputs/matched_support_v1/models",
+    "selected_recipe_manifest": "outputs/matched_support_v1/selected_recipe_manifest.json",
+    "selected_recipe_id": "R1_CE_baseline",
+    "threshold_file": "outputs/matched_support_v1/unified_global_threshold.json",
+    "threshold_tau_star": 0.48,
+    "checkpoints": "3 model families x 3 target-city folds x 3 seeds = 27 selected checkpoints",
+    "training_runs_added": 0
+  },
+  "cohorts": {
+    "Turkey_LOCO_primary": {
+      "n_samples": 9169,
+      "role": "Primary deployment-boundary cohort",
+      "aggregation": "Seed mean within target city, then equal-weight three-city mean"
+    },
+    "H3_Venezuela_historical_external": {
+      "n_samples": 2021,
+      "role": "Frozen historical external replication",
+      "aggregation": "Seed mean within fold, then equal-weight three-fold mean",
+      "interpretation": "Historical external replication only, not an unexposed blind confirmation set"
+    }
+  },
+  "experiments": {
+    "R1_footprint_error": {
+      "models": ["M2_star"],
+      "intervention_target": "Inference footprint mask before rederiving the 14x14 M2* support. Translation direction is derived deterministically from cohort identifier plus building ID, is shared by all non-zero shift magnitudes for that building, and uses zero-filled non-wrapping translation.",
+      "states": [
+        {"id": "clean", "type": "clean", "pixels": 0},
+        {"id": "shift_4px", "type": "zero_filled_deterministic_shift", "pixels": 4},
+        {"id": "shift_8px", "type": "zero_filled_deterministic_shift", "pixels": 8},
+        {"id": "shift_12px", "type": "zero_filled_deterministic_shift", "pixels": 12},
+        {"id": "shift_16px", "type": "zero_filled_deterministic_shift", "pixels": 16},
+        {"id": "shift_20px", "type": "zero_filled_deterministic_shift", "pixels": 20},
+        {"id": "shift_24px", "type": "zero_filled_deterministic_shift", "pixels": 24},
+        {"id": "shift_28px", "type": "zero_filled_deterministic_shift", "pixels": 28},
+        {"id": "shift_32px", "type": "zero_filled_deterministic_shift", "pixels": 32},
+        {"id": "shift_36px", "type": "zero_filled_deterministic_shift", "pixels": 36},
+        {"id": "shift_40px", "type": "zero_filled_deterministic_shift", "pixels": 40},
+        {"id": "shift_44px", "type": "zero_filled_deterministic_shift", "pixels": 44},
+        {"id": "shift_48px", "type": "zero_filled_deterministic_shift", "pixels": 48},
+        {"id": "erode_k3", "type": "binary_erosion_3x3", "iterations": 3},
+        {"id": "erode_k5", "type": "binary_erosion_3x3", "iterations": 5},
+        {"id": "dilate_k3", "type": "binary_dilation_3x3", "iterations": 3},
+        {"id": "dilate_k5", "type": "binary_dilation_3x3", "iterations": 5}
+      ],
+      "primary_estimand": "BA(state) - BA(clean M2*)",
+      "induced_empty_mask_policy": "If a specified erosion produces an empty mask, record an induced_empty_mask flag and replace it with exactly one foreground pixel at the rounded centroid of the original non-empty footprint before support generation. This deterministic minimum-viable-vector fallback preserves the paired cohort and is reported separately; it does not alter the strict ValueError policy for naturally empty dataset masks."
+    },
+    "R2_candidate_localization_error": {
+      "models": ["M1_star", "M2_star"],
+      "intervention_target": "Input image translated relative to the fixed feature-support grid using a deterministic reflect-padded translation. Translation direction is derived from cohort identifier plus building ID and is shared by all non-zero magnitudes. For M2*, the true footprint is co-translated before rederiving support. For M1*, fixed central support remains unchanged.",
+      "states": [
+        {"id": "center_0px", "type": "clean", "pixels": 0},
+        {"id": "center_4px", "type": "deterministic_reflect_image_translation", "pixels": 4},
+        {"id": "center_8px", "type": "deterministic_reflect_image_translation", "pixels": 8},
+        {"id": "center_12px", "type": "deterministic_reflect_image_translation", "pixels": 12},
+        {"id": "center_16px", "type": "deterministic_reflect_image_translation", "pixels": 16},
+        {"id": "center_20px", "type": "deterministic_reflect_image_translation", "pixels": 20},
+        {"id": "center_24px", "type": "deterministic_reflect_image_translation", "pixels": 24},
+        {"id": "center_28px", "type": "deterministic_reflect_image_translation", "pixels": 28},
+        {"id": "center_32px", "type": "deterministic_reflect_image_translation", "pixels": 32},
+        {"id": "center_36px", "type": "deterministic_reflect_image_translation", "pixels": 36},
+        {"id": "center_40px", "type": "deterministic_reflect_image_translation", "pixels": 40},
+        {"id": "center_44px", "type": "deterministic_reflect_image_translation", "pixels": 44},
+        {"id": "center_48px", "type": "deterministic_reflect_image_translation", "pixels": 48}
+      ],
+      "primary_estimands": [
+        "BA(M1*, state) - BA(M1*, center_0px)",
+        "BA(M2*, state) - BA(M2*, center_0px)",
+        "BA(M1*, state) - BA(M2*, state)"
+      ]
+    }
+  },
+  "analysis": {
+    "primary_metric": "binary balanced accuracy",
+    "point_estimate": "Checkpoint-first. Threshold each checkpoint independently, compute BA, average seeds within city/fold, then equal-weight city/fold means.",
+    "uncertainty": "2,000-iteration paired stratified building bootstrap. Intact and damaged buildings are resampled separately; a common index draw is used for every compared model, checkpoint, and intervention state.",
+    "practical_margin_pp": 2.0,
+    "critical_boundary": "For each ordered translation curve, the smallest tested non-zero 4-pixel-grid shift whose paired 95% CI upper bound is below -2.0 pp relative to the clean condition. Report a smallest tested state only; do not interpolate a continuous boundary. Erosion and dilation states are descriptive paired robustness estimates and are not ordered into a common critical boundary.",
+    "noninferiority_readout": "For the clean M1* versus M2* comparison, report the one-sided 97.5% lower confidence bound of BA(M1*) - BA(M2*) against -2.0 pp. This is an exploratory practical-noninferiority readout because all cohorts have already been observed.",
+    "multiplicity": "All state-level intervals are descriptive robustness estimates. The full dense state matrix is reported. Do not make unadjusted state-wise significance claims beyond the declared smallest-tested critical-boundary rule."
+  },
+  "provenance_requirements": [
+    "Record repository commit and clean/dirty status",
+    "Hash the runner, threshold file, selection manifest, and every selected checkpoint",
+    "Write building-level predictions or reproducible per-checkpoint prediction arrays with deterministic building IDs",
+    "Compare every original sparse-grid anchor state against the completed v1 output before interpreting the new intermediate states",
+    "Never overwrite outputs from the parent sparse-grid protocol"
+  ],
+  "stopping_rule": "Run R1 and R2 once using exactly this dense matrix. No K-value, seed, recipe, backbone, threshold, direction-set, or additional perturbation-level expansion is authorized by this amendment."
+}
